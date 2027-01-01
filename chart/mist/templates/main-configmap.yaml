@@ -9,7 +9,7 @@ metadata:
     heritage: {{ .Release.Service }}
 data:
   settings.py: |
-    CORE_URI = "http{{ if .Values.http.tlsSecret }}s{{end}}://{{ .Values.http.host }}"
+    PORTAL_URI = "http{{ if .Values.http.tlsSecret }}s{{end}}://{{ .Values.http.host }}"
 
     MAILER_SETTINGS = {
       {{- if .Values.smtp.host }}
@@ -50,7 +50,19 @@ data:
       {{- end }}
     }
 
-    TSFDB_URI = {{ if .Values.tsfdb.enableSubchart }} "http://{{ include "chart.fullname" . }}-tsfdb:8080" {{ else }} "" {{ end }}
+    {{ if .Values.victoriametrics.enabled -}}
+    {{ if .Values.victoriametrics.deploy -}}
+    VICTORIAMETRICS_URI = "http://{{ .Release.Name }}-vmselect.{{ .Release.Namespace }}.svc.cluster.local:8481/select/<org_id>/prometheus"
+    VICTORIAMETRICS_WRITE_URI = "http://{{ .Release.Name }}-vminsert.{{ .Release.Namespace }}.svc.cluster.local:8480/insert/<org_id>/prometheus"
+    {{- else -}}
+    VICTORIAMETRICS_URI = "{{ .Values.victoriametrics.readEndpoint }}/select/<org_id>/prometheus"
+    VICTORIAMETRICS_WRITE_URI = "{{ .Values.victoriametrics.writeEndpoint }}/insert/<org_id>/prometheus"
+    {{- end }}
+    {{- else -}}
+    VICTORIAMETRICS_URI = ""
+    VICTORIAMETRICS_WRITE_URI = ""
+    {{- end }}
+
     INFLUX = {
       {{- if .Values.influxdb.host }}
         'host': "http://{{ .Values.influxdb.host }}:{{ .Values.influxdb.port }}",
@@ -63,10 +75,25 @@ data:
       {{- end }}
     }
 
+    {{ if .Values.vault.deploy -}}
+    VAULT_ADDR = "http://{{ .Release.Name }}-vault:8200"
+    VAULT_TOKEN = ""
+    VAULT_ROLE_ID = ""
+    VAULT_SECRET_ID = ""
+    {{- else -}}
+    VAULT_ADDR = "{{ .Values.vault.address }}"
+    {{ if .Values.vault.roleId -}}
+    VAULT_ROLE_ID = "{{ .Values.vault.roleId}}"
+    VAULT_SECRET_ID = "{{ .Values.vault.secretId}}"
+    {{- else -}}
+    VAULT_TOKEN = "{{ .Values.vault.token }}"
+    {{- end }}
+    {{- end }}
+
     STRIPE_SECRET_APIKEY = "{{ .Values.stripe.secretApiKey }}"
     STRIPE_PUBLIC_APIKEY = "{{ .Values.stripe.publicApiKey }}"
 
-    {{ if .Values.rabbitmq.enabled -}}
+    {{ if .Values.rabbitmq.deploy -}}
     AMQP_URI = "{{ .Release.Name }}-rabbitmq:5672"
     BROKER_URL = "amqp://{{ .Values.rabbitmq.auth.username }}:{{ .Values.rabbitmq.auth.password }}@{{ .Release.Name }}-rabbitmq:5672/"
     {{- else -}}
@@ -74,8 +101,23 @@ data:
     BROKER_URL = "amqp://{{ .Values.rabbitmqExternal.username }}:{{ .Values.rabbitmqExternal.password }}@{{ .Values.rabbitmqExternal.host }}:{{ .Values.rabbitmqExternal.port }}/"
     {{- end }}
 
+    {{- if .Values.memcached.host }}
+    MEMCACHED_HOST = ["{{ .Values.memcached.host }}"]
+    {{- else }}
+    MEMCACHED_HOST = ["{{ include "chart.fullname" . }}-memcached:11211"]
+    {{- end }}
+
+    {{- if .Values.docker.host }}
     DOCKER_IP = "{{ .Values.docker.host }}"
     DOCKER_PORT = "{{ .Values.docker.port }}"
+    {{ else if .Values.docker.deploy }}
+    DOCKER_IP = "{{ include "chart.fullname" . }}-dockerhost"
+    DOCKER_PORT = "2375"  
+    {{- else }}
+    DOCKER_IP = ""
+    DOCKER_PORT = ""
+    {{- end }}
+
     DOCKER_TLS_KEY = """
 {{ .Values.docker.key | indent 4 }}
     """.strip()
@@ -88,17 +130,13 @@ data:
 
     DEFAULT_MONITORING_METHOD = "{{ .Values.monitoring.defaultMethod }}"
 
-  {{- if .Values.mongodb.host }}
-    MONGO_URI = "{{ .Values.mongodb.host }}{{ if .Values.mongodb.port }}:{{ .Values.mongodb.port }}{{ end }}"
-  {{- else }}
+  {{- if .Values.mongodb.deploy }}
     MONGO_URI = "{{ .Release.Name }}-mongodb:27017"
+  {{- else }}
+    MONGO_URI = "{{ .Values.mongodb.host }}{{ if .Values.mongodb.port }}:{{ .Values.mongodb.port }}{{ end }}"
   {{- end }}
 
     GITHUB_BOT_TOKEN = "{{ .Values.githubBotToken }}"
-
-    SIGN_KEY = "{{ .Values.internalKeys.sign }}"
-    SECRET = "{{ .Values.internalKeys.secret }}"
-    CILIA_SECRET_KEY = "{{ .Values.internalKeys.cilia }}"
 
     SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = "{{ .Values.auth.google.key }}"
     SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = "{{ .Values.auth.google.secret }}"
@@ -121,6 +159,8 @@ data:
     SENDGRID_EMAIL_NOTIFICATIONS_KEY = "{{ .Values.sendgridEmailNotificationsKey }}"
 
     INTERNAL_API_URL = "http://{{ include "chart.fullname" . }}-api"
+    INTERNAL_API_V2_URL = "http://{{ include "chart.fullname" . }}-api-v2:8080"
+    INTERNAL_SOCKJS_HOST = "{{ include "chart.fullname" . }}-sockjs-headless"
     UI_TEMPLATE_URL = "http://{{ include "chart.fullname" . }}-ui"
     LANDING_TEMPLATE_URL = "http://{{ include "chart.fullname" . }}-landing"
     TRAEFIK_API = "http://{{ include "chart.fullname" . }}-traefik:8080"
@@ -131,9 +171,18 @@ data:
         "key": "{{ .Values.backup.key }}",
         "secret": "{{ .Values.backup.secret }}",
         "bucket": "{{ .Values.backup.bucket }}",
+        "region": "{{ .Values.backup.region }}",
         "gpg": {
             "recipient": "{{ .Values.backup.gpg.recipient }}",
             "public":  """{{ .Values.backup.gpg.public | indent 4 }}""".strip()
         }
+    }
+    SENTRY_CONFIG = {
+      'TRACES_SAMPLE_RATE': 0.2,
+      'API_V1_URL': "{{ .Values.sentry.api }}",
+      'API_V2_URL': "{{ .Values.sentry.apiv2 }}",
+      'SOCK_JS_URL': "{{ .Values.sentry.sockjs }}",
+      'DRAMATIQ_URL': "{{ .Values.sentry.dramatiq }}",
+      'ENVIRONMENT': "{{ .Release.Name }}",
     }
 {{ .Values.extraSettings | indent 4 }}

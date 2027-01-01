@@ -1,6 +1,96 @@
 # Changelog
 
-## v4.4.5 (24 Apr 2021)
+## v4.6.2 (20 Dec 2021)
+
+ - Change: Upgrade Elasticsearch & logstash, mitigates potential security issue
+ - Change: Add monthly portal maintenance schedule to merge or delete old ES indices
+ - Change: Improve API v2 exception handling
+ - Change: Support regex field selectors on schedules (API only)
+ - Change: Accelerate polling schedule after machine action
+ - Change: Use sudo defensively when running monitoring commands over ssh
+ - Change: Prioritize images tagged latest on docker create machine
+ - Bugfix: Fix auth context for scheduled scripts
+ - Bugfix: Allow multiple A record IPs on document validation
+ - Bugfix: Prevent potential parsing exception for Azure Networks
+ - Bugfix: Prevent UnboundLocalError when Azure machine listing API fails
+ - Bugfix: Decode libvirt command output & error defensively, prevents potential machine listing issue
+ - Bugfix: Pre-save rule before validating, prevents potential rule validation issue
+
+## v4.6.1 (4 Dec 2021)
+
+ - Change: Improve custom metric dialog usability
+ - Change: Include DigitalOcean droplet snapshots in available images
+ - Bugfix: Prevent redundant CloudSize JSON patches emitted from WebSocket which were causing UI hangs
+ - Bugfix: Improve error handling in APIv2 listings
+ - Bugfix: Fix loading issue in size constraints form (EE/HS only)
+
+## v4.6.0 (26 Nov 2021)
+
+ - Feature: Add support for VictoriaMetrics for storing monitoring & metering metrics
+ - Feature: Add standalone K8s/OpenShift cluster as cloud
+ - Feature: Add support managed K8s clusters on GCE, AWS clouds (API only)
+ - Feature: Display tree view on machines page
+ - Feature: Select security groups when creating machine on OpenStack clouds
+ - Feature: Add support for networks on Alibaba clouds
+ - Feature: Add support for Vexxhost clouds
+ - Change: Replace Celery with Dramatiq for async tasks
+ - Change: Replace Beat with APScheduler for scheduled tasks
+ - Change: Drop support for vCloud & GigG8 clouds
+ - Change: Support Vultr API v2
+ - Change: Update Helm chart templates to work with k8s 1.22 or later.
+ - Bugfix: Activate machine monitoring without requiring monitoring data request
+ - Bugfix: Numerous minor bugfixes & UX improvements
+ 
+## v4.5.5 (27 Jul 2021)
+
+ - Bugfix: Prevent loss of hosts when disabling KVM clouds
+ - Bugfix: Fix support of multiple locations & volume types on OpenStack clouds
+ - Bugfix: Fix network listing on OpenStack when IPv6 subnet exists
+ - Bugfix: Fix machine provisioning issue on OpenStack when attaching existing volume
+ - Bugfix: Update RBAC mappings for images & locations when cloud added by non-owner (EE/HS only)
+
+## v4.5.4 (15 Jun 2021)
+
+ - Bugfix: Fix clone action for vSphere machines
+ - Bugfix: Improve snapshot dialog for vSphere machines
+ - Change: Support security group selection when creating OpenStack machines
+ - Change: Revamp check_size implementation (EE/HS only)
+
+## v4.5.3 (10 Jun 2021)
+
+  - Bugfix: Declare dramatiq broker on every actor
+  - Bugfix: Get cached_machines before creating the machine, closes(#120)
+  - Bugfix: Fix schedule editing
+  - Bugfix: Fix bug when size disk is absent for check_size (EE/HS only)
+  - Change: Update snapshots dialog for vSphere machines
+  - Change: Add more tests on constraints (EE/HS only)
+
+## v4.5.2 (1 Jun 2021)
+
+  - Bugfix: Fix constraints field & expiration output
+  - Change: Don't update creation time on reboot for Azure machines
+  - Change: Add constraints tests (EE/HS only)
+  - Change: Improve apiv2 create machine spec
+  
+## v4.5.1 (26 May 2021)
+
+ - Bugfix: Fix DNS hostname on provisioning
+ - Change: Improve list_images performance on vSphere/vCenter clouds
+ - Change: Add human friendly name to custom sizes (EE/HS only)
+ - Change: Run update_mappings task on Dramatiq runner (EE/HS only)
+
+## v4.5.0 (20 May 2021)
+
+ - Feature: Add read-only objectstorage support for AWS & OpenStack clouds
+ - Feature: Extend size & field constraints, enabling owners to configure available create-machine form fields & sizes (EE/HS only)
+ - Feature: Web UI for configuring constraints (EE/HS only)
+ - Feature: Helm chart
+ - Change: Support Ansible 2.0, run playbooks in runner container
+ - Change: Do not require password when creating API token, notify user by email
+ - Change: Upgrade RabbitMQ, remove Memcached
+ - Change: Make portal name configurable in email subjects & bodies
+
+## v4.4.5 (25 Apr 2021)
 
  - Bugfix: Fix post-deploy ssh login
  - Bugfix: Use num of cpu cores in Equnix CloudSize object

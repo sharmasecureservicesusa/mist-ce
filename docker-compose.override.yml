@@ -6,9 +6,17 @@
 version: '2.0'
 
 services:
+  rabbitmq:
+    ports:
+      - 15672:15672
+
   elasticsearch:
     ports:
       - 9200:9200
+
+  vault:
+    ports:
+      - 8200:8200
 
   logstash:
     volumes:
@@ -27,23 +35,23 @@ services:
     volumes:
       - ./keys:/keys
 
-  celery-prefork: &backend
+  scheduler: &backend
     volumes:
       - ./defaults.py:$CONF_DIR/defaults.py:ro
       - ./api:/mist.api:rw
       - ./keys:/keys
-  celery-gevent: *backend
-  scheduler: *backend
-  poller: *backend
-  cilia: *backend
-  beat: *backend
-  hubshell: *backend
+      - ./orchestration:/opt/orchestration:rw
+
   api: *backend
   api-v2: *backend
   sockjs: *backend
   apply-migrations: *backend
+  init-secrets: *backend
   dramatiq: *backend
 
+  portal:
+    volumes:
+      - ./portal:/portal:rw
   ui:
     volumes:
       - ./ui:/ui:rw
@@ -57,6 +65,36 @@ services:
       - ./docker/nginx/nginx-listen.conf:/etc/nginx/nginx-listen.conf:ro
       - ./docker/nginx/static:/srv/www/static:ro
 
+  vminsert:
+    image: victoriametrics/vminsert:v1.60.0-cluster
+    command:
+      - '--influxTrimTimestamp=1s'
+      - '--storageNode=vmstorage:8400'
+    ports:
+      - 8480
+
+  vmstorage:
+    image: victoriametrics/vmstorage:v1.60.0-cluster
+    command:
+      - '--retentionPeriod=12'
+      - '--storageDataPath=/var/lib/victoria-metrics-data'
+    ports:
+      - 8400
+      - 8401
+      - 8482
+    volumes:
+      - victoria-metrics:/var/lib/victoria-metrics-data
+
+  vmselect:
+    image: victoriametrics/vmselect:v1.60.0-cluster
+    command:
+      - '--search.latencyOffset=0s'
+      - '--search.cacheTimestampOffset=15m'
+      - '--storageNode=vmstorage:8401'
+      - '--search.maxQueryLen=1GiB'
+    ports:
+      - 8481
+
   gocky:
     volumes:
       - ./docker/gocky:/etc/gocky
@@ -65,16 +103,3 @@ services:
     volumes:
       - ./docker/influxdb:/etc/influxdb
 
-  #fdb:
-  #  image: mist/fdb
-  #  restart: on-failure:5
-  #  volumes:
-  #    - foundationdb:/var/lib/foundationdb/data:rw
-  #    - fdbetc:/etc/foundationdb/:rw
-
-  #tsfdb:
-  #  image: $IMG_REGISTRY/tsfdb:$IMG_TAG
-  #  restart: on-failure:5
-  #  volumes:
-  #    - fdbetc:/etc/foundationdb/:rw
-  #    - ./tsfdb:/usr/src/app
